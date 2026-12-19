@@ -1,17 +1,44 @@
 # 圣斗士星矢 · 神话天琴 3D（原生 Android · OpenGL ES 3.0）
 
-> **v4.0 原生版**：Java + OpenGL ES 3.0 原生渲染的 3D 单机游戏（不是网页 / WebView 套壳）。
+> **v4.1 原生版**：Java + OpenGL ES 3.0 原生渲染的 3D 单机游戏（不是网页 / WebView 套壳）。
 > 角色、圣衣、场景道具直接取自《神话天琴》PC 客户端 `package/models.pck + models.pkx` 的真实建模；
-> v4.0 按**圣斗士星矢动漫剧情**重写并扩写任务线（含自创剧情与鸿钧/萨图恩/柯罗诺斯/阿普斯专属任务），新增 21 个动漫/原创/特殊人物副本，并把客户端里真实的白银圣斗士、死神睡神、北欧神斗士、洪荒妖将等模型全部抽取进游戏。
+> v4.1 修复了安卓 11+ / 安卓 16（魅族 21 Pro 等）安装报「安装失败未知异常」的打包缺陷，并接入客户端 `.stck` 真实骨骼关键帧动画（846 段，81 个角色/怪物）。
 
 ## 下载与安装
 
-- 安装包：`SaintSeiya-Tianqin3D-v4.0.apk`（92,462,861 字节）
-  - SHA-256：`6E5091B7B1C63C0191D6C4B5C894D780594E7F632F38A0E27A94AF1DA6845927`
-  - 包名 `com.tianqin.seiya3d`，versionCode `4`，versionName `4.0-native`，Android 7.0+（minSdk 24 / targetSdk 34），横屏，全屏沉浸式。
-- 源码包：`seiya3d-native-source-v4.0.zip`（含 Java 源码、转换工具、资源清单、构建脚本）。
+- 安装包：`SaintSeiya-Tianqin3D-v4.1.apk`（139,902,807 字节）
+  - SHA-256：`867B59E39624B0F3EC30D49EE5E7F47CD806300503EC27E67F14004A6BA65C4F`
+  - 包名 `com.tianqin.seiya3d`，versionCode `5`，versionName `4.1-native`，Android 7.0+（minSdk 24 / targetSdk 34），横屏，全屏沉浸式。
+- 源码包：`seiya3d-native-source-v4.1.zip`（含 Java 源码、转换工具、资源清单、构建脚本）。
 
-## v4.0 更新内容
+## v4.1 更新内容
+
+### 1. 修复「安装失败未知异常」（安卓 16 / 魅族 21 Pro）
+
+- **根因**：v4.0 打包脚本重新压缩 APK 时把 `resources.arsc` 也压缩了。Android 11+（targetSdk ≥ 30）强制要求 `resources.arsc` 不压缩且 4 字节对齐，否则系统包解析直接失败（`INSTALL_PARSE_FAILED_RESOURCES_ARSC_COMPRESSED`），魅族 Flyme 把它显示成通用提示「安装失败未知异常，请尝试重新安装」。
+- **修复**：`tools/build_apk.ps1` 重打包时对 `resources.arsc` 使用 NoCompression，`zipalign -c -v 4` 校验通过（`resources.arsc (OK)` 未压缩），`apksigner verify` 通过（v1 JAR 签名文件 + v2 + v3 三种方案齐全）。
+- 同步适配：versionCode 5 / versionName 4.1-native（可覆盖升级 v4.0 同签名版本）、`android:largeHeap="true"`（1024px 贴图更稳）、自绘金色「圣」字应用图标 `res/drawable/ic_launcher.png`（替换系统默认机器人图标）；界面按 720 虚拟高度自适应，21:9 宽屏横屏（如魅族 21 Pro，约 W=1680×720 虚拟单位）下左右面板自动铺开不裁切。
+
+### 2. 真实骨骼关键帧动画（解码客户端 `.stck`）
+
+- 解码了客户端动作包 `.stck` 格式（版本 2：每骨骼位置关键帧 + 旋转四元数关键帧，30fps tick），`models.pck` 内共 25,366 个动作文件。
+- 转换器 `SeiyaConvert`（输出升级为 SYA2 v2）为每个角色自动匹配并写入真实动作：`stand 站立 / idle 战斗站立 / run 奔跑 / attack1 普通攻击1 / attack2 普通攻击2 / cast 技能攻击1 / ult 技能攻击3 / charge 技能攻击2 / guard 技能攻击4 / hit 受伤 / die 死亡 / victory 胜利`（按角色名后缀优先匹配专属动作，如 站立_星矢、普通攻击1_星矢、天马流星拳_动画）。
+- 结果：**81 个角色/怪物带真实动画，共 846 段关键帧**（多数 11–12 段，如星矢 11 段、魔铃 12 段、冥王哈迪斯 10 段、妖族将领 11 段）；其余 14 个为场景道具（13 个）及无动作资源的奥路菲，继续用程序化姿势兜底。
+- 运行时 `Skeleton` 新增关键帧播放器：位置线性插值、旋转四元数球面插值（slerp，最短路径）、循环动作（idle/stand/run/victory）按周期回绕、单次动作（attack/cast/hit/die 等）按技能时长归一化采样并钳制在末帧；技能动作别名 `attack→attack1 / aoe→ult / control→cast / dash→charge / shield→guard / heal→cast` 也走真实动作；角色没有对应动作时自动回退原程序化姿势。
+- 死亡动作：真实 `die` 动作自带倒地位移，不再叠加程序化下坠偏移（仅回退程序化时才加）。
+
+### 3. 修复模型读取的大小端缺陷
+
+- 排查动画加载时发现：`ActorData` 读取 SYA2 二进制（由 `DataOutputStream` 大端写入）时误用了小端解析 `i32/f32`，会导致网格顶点、骨骼矩阵在真机上错乱（此前只跑逻辑测试、未做真机/软件渲染验证，所以一直没暴露）。
+- 已改为大端读取，与转换器及桌面光栅校验工具 `SwRender` 一致；用 `ClipSheet` 把运行时 `Skeleton.uploadSkin()` 的蒙皮矩阵直接交给软件光栅渲染，确认 `stand / run / attack1` 等帧的模型姿势正常（站立待机、奔跑摆臂迈腿、普攻踢击均正确成形）。
+
+### 4. 体积与验证
+
+- APK 92.5 MB → **139.9 MB**（新增全部为真实动画关键帧数据，未压缩 actors 约 41 → 92 MB）。
+- 新增桌面校验 `ClipCheck`：`CLIPCHECK OK` —— 10 个角色 102 段动画；2371 个单关键帧旋转中 1209 个与绑定姿势逐位一致（其余为动作本身不同于 T 字绑定姿势，如肩甲/翅膀/手指），7781 个单关键帧位置中 7645 个与绑定一致；矩阵正交误差 ≤ 1e-6、无 NaN、无退化；手部世界位移幅度合理（run 0.50 m、attack1 1.30 m、ult 2.10 m、die 0.84 m）。
+- 回归：`JvmTest` → `JVMTEST OK`（123/123 任务可完成）；`StagesTest` → `stages win=33 lose=0 total=33`；`Check2` → `CHECK2 OK`；`DataCheck` → `DATACHECK OK`。
+
+## v4.0 更新内容（沿用）
 
 ### 1. 任务重做：123 条（动漫各篇 + 自创 + 系统线 + 特殊人物）
 
@@ -73,6 +100,7 @@
 ## 模型与贴图总览
 
 - 95 个实体模型：80 个角色/NPC（含 33 个 v4 新增真实模型）+ 15 个场景道具；443 张贴图（PNG，原 DDS 转换，最高 1024）。
+- 81 个角色/怪物内置真实 `.stck` 关键帧动画，共 846 段（v4.1）。
 - 天斗士与部分衣装仍为代理模型 + 染色/轮廓光（客户端无单独命名的天斗士/天衣模型）。
 
 ## 内容规模
@@ -85,20 +113,22 @@
 | 副本 | **33**（主线 8 + 试炼 4 + 动漫/原创/特殊人物 21） |
 | 任务 | **123**（23 条任务线） |
 | 模型 / 贴图 | **95 / 443**（最高 1024px） |
+| 真实骨骼动画 | **846 段**（81 个角色/怪物） |
 | 宠物 / 神器 | 12 / 10（4 羁绊） |
 | 界面 / GM 指令 | 13 / 16 |
 
 ## 验证（如实说明）
 
-- 未在真机或模拟器上运行过（构建环境无 Android 设备、无模拟器、无 NDK）。
+- 未在真机或模拟器上运行过（构建环境无 Android 设备、无模拟器、无 NDK）；魅族 21 Pro（安卓 16）上的安装与运行需要你实测确认。
 - 已通过：
-  - `aapt2` / `d8` / `zipalign -c` / `apksigner verify`，APK 539 项资产、无非法路径；
+  - `aapt2` / `d8` / `zipalign -c -v 4`（含 `resources.arsc (OK)` 未压缩）/ `apksigner verify --verbose`（v2 + v3，v1 JAR 签名文件同时存在），APK 546 个条目、539 项资产、无非法路径；
+  - `ClipCheck`：`CLIPCHECK OK`（102 段真实动画关键帧重建绑定姿势、正交性、有限性、运动幅度）；
+  - `SwRender` + `ClipSheet` 软件光栅：用运行时 `Skeleton` 蒙皮矩阵渲染星矢 `stand / run / attack1 / ult` 帧，姿势成形正常；
   - `Check2`：`CHECK2 OK`（技能池 146 职业 × 10 槽、宠物/神器/印记/星魂数组、123 任务目标与前置）；
   - `DataCheck`：`DATACHECK OK`（全部职业/衣装/敌人/道具模型引用存在）；
   - `JvmTest`（桌面无头逻辑测试）：`JVMTEST OK` —— 123/123 任务可完成、12 宠物可得、存档往返、重置、新号 Lv.1 通关竞技场；
   - `StagesTest`：33/33 副本在 GM 满配 + 自动连招下均可通关（无卡死/无败北）。
-- 真机帧率、触控手感、1024 贴图的内存占用尚未实测（贴图按需加载）。
-- 动画仍为程序化骨骼姿势（客户端动作包未解码）。
+- 真机帧率、触控手感、1024 贴图与动画数据的实际内存占用尚未实测（贴图按需加载）；`ult` 类动作自带约 2 m 起跳位移为客户端原动作设计。
 
 ## 从源码构建
 
@@ -110,4 +140,4 @@ tools\build_apk.ps1
 ```
 
 主要源码：`app/src/com/tianqin/seiya3d/` — `MainActivity`、`GameGL`、`Renderer`、`Skeleton`、`ActorData`、`Data`、`Skills`、`Extras`、`Game`、`UiView`、`Mat`；
-工具：`tools/SeiyaConvert.java`、`tools/PckTool.java`、`tools/Angelica.java`、`tools/Dds.java`、`tools/DataCheck.java`、`tools/Check2.java`、`tools/JvmTest.java`、`tools/StagesTest.java`、`tools/build_actors.ps1`、`tools/build_apk.ps1`。
+工具：`tools/SeiyaConvert.java`（网格 + `.stck` 关键帧转换）、`tools/StckProbe.java`、`tools/ClipCheck.java`、`tools/ClipSheet.java`、`tools/SwRender.java`、`tools/MakeIcon.java`、`tools/PckTool.java`、`tools/Angelica.java`、`tools/Dds.java`、`tools/DataCheck.java`、`tools/Check2.java`、`tools/JvmTest.java`、`tools/StagesTest.java`、`tools/build_actors.ps1`、`tools/build_apk.ps1`。
